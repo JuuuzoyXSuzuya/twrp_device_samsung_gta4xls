@@ -1,0 +1,89 @@
+name: Build TWRP (gta4xls / SM-P625)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: twrp_gta4xls
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: device_tree
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+                      /usr/local/lib/node_modules /opt/az /usr/lib/jvm
+          sudo apt-get clean
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32readline-dev lib32z1-dev \
+            libelf-dev liblz4-tool libncurses5 libsdl1.2-dev libssl-dev \
+            libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools \
+            xsltproc zip zlib1g-dev python3 python-is-python3 openjdk-11-jdk-headless
+
+      - name: repo init and sync
+        run: |
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod a+x ~/bin/repo
+          export PATH=$HOME/bin:$PATH
+          git config --global user.name "TWRP CI"
+          git config --global user.email "ci@localhost"
+          git config --global color.ui false
+          mkdir -p twrp
+          cd twrp
+          repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
+          mkdir -p .repo/local_manifests
+          cp ../device_tree/local_manifests/*.xml .repo/local_manifests/
+          repo sync -c -j"$(nproc --all)" --force-sync --no-clone-bundle --no-tags
+
+      - name: Drop in device tree and stock prebuilts
+        run: |
+          cp -r device_tree/device/samsung/gta4xls twrp/device/samsung/
+          bash device_tree/scripts/fetch-prebuilts.sh "$PWD/twrp/device/samsung/gta4xls/prebuilt"
+          find twrp/device/samsung/gta4xls/prebuilt -maxdepth 3 | head -40
+
+      - name: Build recovery image
+        run: |
+          cd twrp
+          source build/envsetup.sh
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL=C
+          lunch twrp_gta4xls-eng
+          mka recoveryimage -j"$(nproc --all)"
+          ls -la out/target/product/gta4xls/*.img
+
+      - name: Package for Odin
+        run: |
+          cd twrp/out/target/product/gta4xls
+          cp recovery.img twrp-gta4xls.img
+          tar -H ustar -c recovery.img > twrp-gta4xls.tar
+          md5sum twrp-gta4xls.tar >> twrp-gta4xls.tar
+          mv twrp-gta4xls.tar twrp-gta4xls.tar.md5
+          ls -la
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-gta4xls
+          path: |
+            twrp/out/target/product/gta4xls/twrp-gta4xls.img
+            twrp/out/target/product/gta4xls/twrp-gta4xls.tar.md5
+          if-no-files-found: error

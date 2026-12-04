@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="github-s5e8825" fetch="https://github.com/s5e8825/" />
+
+  <!-- Common recovery tree for Samsung Exynos 1280 (s5e8825) -->
+  <project name="twrp_device_samsung_s5e8825-common"
+           path="device/samsung/s5e8825-common"
+           remote="github-s5e8825"
+           revision="twrp-12.1" />
+</manifest>
