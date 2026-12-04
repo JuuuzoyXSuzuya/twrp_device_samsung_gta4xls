@@ -16,16 +16,29 @@ include device/samsung/s5e8825-common/BoardConfigCommon.mk
 # Kernel / DTB / DTBO
 #
 # Stock SM-P625 prebuilts (Android 16, P625XXS9CZB6) taken from a full
-# firmware dump. The vendor kernel + the matching GTA4XLS_EUR_OPEN dtbo are
-# required for the panel and touch controller to come up in recovery.
+# firmware dump. The vendor kernel, its matching base dtb and the
+# GTA4XLS_EUR_OPEN dtbo are required for the panel and touch controller to
+# come up in recovery.
+#
+# The common tree hardcodes KERNEL_PREBUILT_PATH (a phone-only tree that has
+# no gta4xls support) with ":=", so overriding it must happen after the
+# include. BOARD_MKBOOTIMG_ARGS is also expanded immediately by the common
+# tree, hence it has to be rebuilt here -- otherwise mkbootimg keeps asking
+# for device/samsung/s5e8825-kernel/dtb.
 # ---------------------------------------------------------------------------
 KERNEL_PREBUILT_PATH := $(DEVICE_PATH)/prebuilt/kernel
-
 TARGET_PREBUILT_KERNEL := $(KERNEL_PREBUILT_PATH)/Image
 TARGET_PREBUILT_DTB := $(KERNEL_PREBUILT_PATH)/dtb
 
+# Stock dtbo (GTA4XLS_EUR_OPEN) goes into the recovery image.
 BOARD_INCLUDE_RECOVERY_DTBO := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/recovery_dtbo
+
+# Mirror of BoardConfigCommon.mk with our own TARGET_PREBUILT_DTB.
+BOARD_MKBOOTIMG_ARGS := --kernel_offset $(BOARD_KERNEL_OFFSET) --ramdisk_offset $(BOARD_RAMDISK_OFFSET)
+BOARD_MKBOOTIMG_ARGS += --tags_offset $(BOARD_KERNEL_TAGS_OFFSET) --second_offset $(BOARD_KERNEL_SECOND_OFFSET)
+BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION) --pagesize $(BOARD_KERNEL_PAGESIZE) --board "SRPUI23A002"
+BOARD_MKBOOTIMG_ARGS += --dtb $(TARGET_PREBUILT_DTB) --dtb_offset $(BOARD_DTB_OFFSET)
 
 # ---------------------------------------------------------------------------
 # Partition layout (tablet values, override the phone defaults from common)

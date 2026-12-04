@@ -126,17 +126,36 @@ def main():
     shutil.copy2(dtbo, os.path.join(dest, "recovery_dtbo"))
     print(f">>> dtbo: {os.path.getsize(dtbo)} bytes")
 
-    mods_src = os.path.join(src, "vendor_dlkm", "lib", "modules")
-    if os.path.isdir(mods_src):
-        mods_dst = os.path.join(dest, "kernel", "modules", "lib", "modules")
-        for entry in os.listdir(mods_src):
+    # The stock recovery ramdisk carries the full module set that goes with
+    # this kernel, already ordered for recovery in modules.load.recovery
+    # (panel + himax touch included). vendor_dlkm only has two extras.
+    mods_dst = os.path.join(dest, "kernel", "modules", "lib", "modules")
+    mods_src = None
+    for candidate in (os.path.join(src, "recovery", "ramdisk", "lib", "modules"),
+                      os.path.join(src, "vendor_dlkm", "lib", "modules")):
+        if os.path.isdir(candidate):
+            mods_src = candidate
+            break
+    if not mods_src:
+        print("WARNING: no kernel modules found in the dump")
+    else:
+        print(f">>> modules from {os.path.relpath(mods_src, src)}")
+        for entry in sorted(os.listdir(mods_src)):
             s = os.path.join(mods_src, entry)
             if os.path.isfile(s):
                 shutil.copy2(s, os.path.join(mods_dst, entry))
         count = len([f for f in os.listdir(mods_dst) if f.endswith(".ko")])
         print(f">>> modules: {count}")
-    else:
-        print("WARNING: vendor_dlkm/lib/modules not found")
+        order = os.path.join(mods_dst, "modules.load.recovery")
+        if os.path.isfile(order):
+            missing = [m for m in open(order).read().split()
+                       if not os.path.isfile(os.path.join(mods_dst, m))]
+            print(f">>> modules.load.recovery: {len(open(order).read().split())} entries, "
+                  f"{len(missing)} missing")
+            if missing:
+                print("    missing: " + ", ".join(missing[:10]))
+        else:
+            print("WARNING: modules.load.recovery missing, init will not load modules")
 
     shutil.rmtree(workdir, ignore_errors=True)
 

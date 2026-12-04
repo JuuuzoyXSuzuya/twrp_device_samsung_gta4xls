@@ -21,7 +21,7 @@ TMP="$(mktemp -d)"
 echo ">>> fetching prebuilts from ${REPO} (${REF})"
 git clone --depth 1 --branch "$REF" --filter=blob:none --sparse "$REPO" "$TMP/src"
 
-declare -a WANT=(boot dtbo aosp-device-tree/prebuilts)
+declare -a WANT=(boot dtbo recovery/ramdisk/lib/modules)
 if git -C "$TMP/src" ls-tree -d --name-only HEAD | grep -qx vendor_dlkm; then
     WANT+=(vendor_dlkm)
 fi
